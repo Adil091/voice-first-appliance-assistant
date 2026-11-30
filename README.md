@@ -384,7 +384,9 @@ When no key exists:
 - Local intent mode remains available
 
 ---
-
+Recommended Browser:
+Google Chrome
+---
 # Demo Flow
 
 1. Open Application

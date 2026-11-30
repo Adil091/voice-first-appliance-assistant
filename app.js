@@ -7,7 +7,7 @@ const CONFIG = {
   DEBUG: true,
 
   MAX_CLARIFY_ATTEMPTS: 2,
-
+  
   GEMINI_API_KEY:
     window.GEMINI_API_KEY || "",
 
@@ -43,6 +43,8 @@ const AppState = {
   clarifyAttempts: 0,
 
   transcript: "",
+
+  lastSpokenMessage: "",
 
   isListening: false,
 
@@ -132,6 +134,21 @@ function cacheDOM() {
   DOM.findProductBtn =
     document.getElementById("find-product-btn");
 
+  DOM.micBtn =
+    document.getElementById("mic-btn");
+
+  DOM.listeningIndicator =
+    document.getElementById("listening-indicator");
+
+  DOM.yesBtn =
+    document.getElementById("yes-btn");
+
+  DOM.noBtn =
+    document.getElementById("no-btn");
+
+  DOM.repeatBtn =
+    document.getElementById("repeat-btn");
+
   log("DOM cache complete");
 }
 
@@ -210,6 +227,7 @@ function resetSession() {
   AppState.stepIndex = 0;
   AppState.clarifyAttempts = 0;
   AppState.transcript = "";
+  AppState.lastSpokenMessage = "";
 }
 
 function loadProduct(productId) {
@@ -245,6 +263,15 @@ function renderCurrentStep() {
   );
   updateText(DOM.instructionText, step.instruction);
   updateText(DOM.questionText, step.confirm_question);
+
+  // Temporary speech trigger for active setup steps
+  if (AppState.appState === STATES.SETUP_STEP) {
+    const message = `${step.instruction} ${step.confirm_question}`;
+    if (message !== AppState.lastSpokenMessage) {
+      AppState.lastSpokenMessage = message;
+      speak(message);
+    }
+  }
 }
 
 function renderCompletionTip() {
@@ -254,6 +281,123 @@ function renderCompletionTip() {
       ? AppState.currentProduct.bonus_tip
       : "Your appliance setup is complete.";
   updateText(DOM.bonusTip, tip);
+}
+
+/* ==========================================
+   SPEECH MODULE
+========================================== */
+
+let recognition = null;
+
+let speechSupported = false;
+
+function startListening() {
+  if (!speechSupported || !recognition) {
+    return;
+  }
+  recognition.start();
+}
+
+function stopListening() {
+  if (!recognition) {
+    return;
+  }
+  recognition.stop();
+}
+
+function handleTranscript(transcript) {
+  AppState.transcript = transcript;
+  render();
+  log("Transcript:", transcript);
+
+  // Temporary test logic until Local Intent Engine in Phase 10
+  if (String(transcript || "").toLowerCase().includes("next")) {
+    dispatch("STEP_ADVANCED");
+  }
+}
+
+function speak(text) {
+  if (!window.speechSynthesis) {
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(text);
+
+  utterance.lang = "en-IN";
+
+  utterance.rate = 1;
+
+  utterance.pitch = 1;
+
+  utterance.onstart = () => {
+    AppState.isSpeaking = true;
+    render();
+  };
+
+  utterance.onend = () => {
+    AppState.isSpeaking = false;
+    render();
+  };
+
+  window.speechSynthesis.speak(utterance);
+}
+
+function initializeSpeech() {
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    log("Speech Recognition Not Supported");
+    return;
+  }
+
+  recognition = new SpeechRecognition();
+
+  recognition.lang = "en-IN";
+
+  recognition.continuous = false;
+
+  recognition.interimResults = false;
+
+  speechSupported = true;
+
+  recognition.onstart = () => {
+    AppState.isListening = true;
+    render();
+  };
+
+  recognition.onend = () => {
+    AppState.isListening = false;
+    render();
+  };
+
+recognition.onerror = (event) => {
+
+  console.error(
+    "Speech Error Type:",
+    event.error
+  );
+
+  console.error(
+    "Speech Error Message:",
+    event.message
+  );
+
+  AppState.isListening = false;
+
+  render();
+};
+
+  recognition.onresult = (event) => {
+    const transcript =
+      event.results[0][0].transcript;
+    handleTranscript(transcript);
+  };
+
+  log("Speech initialized");
 }
 
 /* ==========================================
@@ -274,6 +418,11 @@ function stateMachine(event, payload) {
   switch (event) {
     case "PRODUCT_FOUND":
       loadProduct(payload.productId);
+      if (AppState.currentProduct) {
+        speak(
+          `Setting up ${payload.productName || AppState.currentProduct.name}. Shall we begin?`
+        );
+      }
       transition(STATES.AWAIT_START);
       break;
 
@@ -365,6 +514,14 @@ function renderStatus() {
     DOM.statusBadge,
     status
   );
+
+  if (AppState.isListening) {
+    show(DOM.listeningIndicator);
+    DOM.micBtn?.classList.add("listening");
+  } else {
+    hide(DOM.listeningIndicator);
+    DOM.micBtn?.classList.remove("listening");
+  }
 }
 
 /* ==========================================
@@ -426,6 +583,7 @@ function bindEvents() {
     );
 
   const yesBtn =
+    DOM.yesBtn ||
     document.getElementById(
       "yes-btn"
     );
@@ -570,6 +728,13 @@ function bindEvents() {
       }
     );
   }
+
+  DOM.micBtn?.addEventListener(
+    "click",
+    () => {
+      startListening();
+    }
+  );
 }
 
 /* ==========================================
@@ -584,6 +749,8 @@ async function initializeApp() {
   cacheDOM();
 
   await loadCatalog();
+
+  initializeSpeech();
 
   bindEvents();
 

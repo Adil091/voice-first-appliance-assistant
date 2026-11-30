@@ -1,10 +1,362 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Voice First Appliance Assistant</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Voice-First Appliance Setup Assistant</title>
+
+    <meta
+        name="description"
+        content="Voice-guided appliance setup assistant for non-technical users."
+    >
+
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <h1>Voice First Appliance Assistant</h1>
-    <p>Docker Setup Successful ✅</p>
+
+    <!-- APP ROOT -->
+    <div id="app">
+
+        <!-- HEADER -->
+        <header id="app-header">
+
+            <h1 id="app-title">
+                Voice-First Appliance Setup Assistant
+            </h1>
+
+            <div id="status-area">
+
+                <div
+                    id="status-badge"
+                    aria-live="polite"
+                >
+                    READY
+                </div>
+
+            </div>
+
+        </header>
+
+
+        <!-- TRANSCRIPT -->
+        <section id="transcript-box">
+
+            <h2 class="sr-only">
+                Transcript
+            </h2>
+
+            <p id="transcript-text">
+                Waiting for input...
+            </p>
+
+        </section>
+
+
+        <!-- MAIN SCREENS -->
+        <main id="screen-container">
+
+            <!-- ===================================== -->
+            <!-- WELCOME SCREEN -->
+            <!-- ===================================== -->
+
+            <section
+                id="welcome-screen"
+                aria-labelledby="welcome-title"
+            >
+
+                <h2 id="welcome-title">
+                    How would you like to identify your product?
+                </h2>
+
+                <button
+                    id="mic-btn"
+                    type="button"
+                    aria-label="Start voice product identification"
+                >
+                    <div id="mic-ring"></div>
+
+                    <span>
+                        🎤 Tap To Speak
+                    </span>
+                </button>
+
+                <button
+                    id="scan-qr-btn"
+                    type="button"
+                >
+                    Scan QR Code
+                </button>
+
+                <!-- DEMO MODE PRODUCTS -->
+                <div id="demo-products">
+
+                    <h3>
+                        Demo Products
+                    </h3>
+
+                    <button
+                        id="demo-mixer"
+                        type="button"
+                    >
+                        Mixer Grinder
+                    </button>
+
+                    <button
+                        id="demo-purifier"
+                        type="button"
+                    >
+                        Water Purifier
+                    </button>
+
+                    <button
+                        id="demo-inverter"
+                        type="button"
+                    >
+                        Home Inverter
+                    </button>
+
+                </div>
+
+            </section>
+
+
+            <!-- ===================================== -->
+            <!-- PRODUCT CONFIRMATION SCREEN -->
+            <!-- ===================================== -->
+
+            <section
+                id="product-screen"
+                hidden
+            >
+
+                <h2 id="product-name">
+                    Product Name
+                </h2>
+
+                <p id="product-confirmation">
+                    Ready to begin setup?
+                </p>
+
+                <div class="action-group">
+
+                    <button
+                        id="start-btn"
+                        type="button"
+                    >
+                        Start Setup
+                    </button>
+
+                    <button
+                        id="cancel-btn"
+                        type="button"
+                    >
+                        Cancel
+                    </button>
+
+                </div>
+
+            </section>
+
+
+            <!-- ===================================== -->
+            <!-- SETUP SCREEN -->
+            <!-- ===================================== -->
+
+            <section
+                id="setup-screen"
+                hidden
+            >
+
+                <div id="step-counter">
+                    Step 1 of 5
+                </div>
+
+                <div id="instruction-card">
+
+                    <p id="instruction-text">
+                        Instruction will appear here.
+                    </p>
+
+                    <p id="question-text">
+                        Confirmation question appears here.
+                    </p>
+
+                </div>
+
+                <div
+                    id="listening-indicator"
+                    hidden
+                >
+                    Listening...
+                </div>
+
+                <!-- VERIFICATION BADGE -->
+                <div
+                    id="verification-badge"
+                    hidden
+                >
+                    ✅ Step Verified
+                </div>
+
+                <div class="action-group">
+
+                    <button
+                        id="yes-btn"
+                        type="button"
+                    >
+                        Yes
+                    </button>
+
+                    <button
+                        id="no-btn"
+                        type="button"
+                    >
+                        No
+                    </button>
+
+                    <button
+                        id="repeat-btn"
+                        type="button"
+                    >
+                        Repeat
+                    </button>
+
+                </div>
+
+            </section>
+
+
+            <!-- ===================================== -->
+            <!-- FALLBACK SCREEN -->
+            <!-- ===================================== -->
+
+            <section
+                id="fallback-screen"
+                hidden
+            >
+
+                <h2 id="fallback-title">
+                    Need More Help?
+                </h2>
+
+                <p id="support-message">
+                    Please contact support.
+                </p>
+
+                <a
+                    id="support-link"
+                    href="#"
+                >
+                    1800-XXX-XXXX
+                </a>
+
+                <div class="action-group">
+
+                    <button
+                        id="retry-btn"
+                        type="button"
+                    >
+                        Try Again
+                    </button>
+
+                    <button
+                        id="restart-btn"
+                        type="button"
+                    >
+                        Restart Setup
+                    </button>
+
+                </div>
+
+            </section>
+
+
+            <!-- ===================================== -->
+            <!-- COMPLETION SCREEN -->
+            <!-- ===================================== -->
+
+            <section
+                id="completion-screen"
+                hidden
+            >
+
+                <div id="success-icon">
+                    🎉
+                </div>
+
+                <h2 id="completion-title">
+                    Setup Complete
+                </h2>
+
+                <p id="bonus-tip">
+                    Bonus tip appears here.
+                </p>
+
+                <button
+                    id="new-product-btn"
+                    type="button"
+                >
+                    Setup Another Product
+                </button>
+
+            </section>
+
+        </main>
+
+
+        <!-- ===================================== -->
+        <!-- QR OVERLAY -->
+        <!-- ===================================== -->
+
+        <div
+            id="qr-overlay"
+            hidden
+        >
+
+            <button
+                id="close-qr-btn"
+                type="button"
+            >
+                Close
+            </button>
+
+            <video
+                id="qr-video"
+                autoplay
+                playsinline
+            ></video>
+
+            <canvas
+                id="qr-canvas"
+                hidden
+            ></canvas>
+
+            <p id="qr-help-text">
+                Point your camera at the appliance QR code
+            </p>
+
+        </div>
+
+
+        <!-- GLOBAL SUPPORT BAR -->
+
+        <div id="support-bar">
+
+            <a
+                id="global-support-link"
+                href="tel:1800-111-111"
+            >
+                Need Help? Call Support
+            </a>
+
+        </div>
+
+    </div>
+
+
+    <!-- APP SCRIPT -->
+    <script src="app.js"></script>
+
 </body>
 </html>

@@ -2,6 +2,8 @@
   "mixer_grinder_v1": {
     "name": "Mixer Grinder",
     "qr_id": "mixer_grinder_v1",
+    "product_code": "MX1001",
+
     "voice_aliases": [
       "mixer",
       "mixi",
@@ -46,6 +48,7 @@
   "water_purifier_v1": {
     "name": "Water Purifier",
     "qr_id": "water_purifier_v1",
+    "product_code": "WP2001",
     "voice_aliases": [
       "water purifier",
       "purifier",
@@ -90,6 +93,7 @@
   "inverter_v1": {
     "name": "Home Inverter",
     "qr_id": "inverter_v1",
+    "product_code": "INV3001",
     "voice_aliases": [
       "inverter",
       "ups",

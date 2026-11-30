@@ -88,6 +88,13 @@
                     Scan QR Code
                 </button>
 
+                <button
+                    id="enter-code-btn"
+                    type="button"
+                >
+                    Enter Product Code
+                </button>
+
                 <!-- DEMO MODE PRODUCTS -->
                 <div id="demo-products">
 
@@ -335,6 +342,31 @@
             <p id="qr-help-text">
                 Point your camera at the appliance QR code
             </p>
+
+        </div>
+
+
+        <!-- ===================================== -->
+        <!-- PRODUCT CODE MODAL -->
+        <!-- ===================================== -->
+
+        <div
+            id="code-modal"
+            hidden
+        >
+
+            <input
+                id="product-code-input"
+                type="text"
+                placeholder="Enter Product Code"
+            >
+
+            <button
+                id="find-product-btn"
+                type="button"
+            >
+                Find Product
+            </button>
 
         </div>
 

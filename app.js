@@ -1,0 +1,506 @@
+/* ==========================================
+   CONFIG
+========================================== */
+
+const CONFIG = {
+  DEMO_MODE: true,
+  DEBUG: true,
+
+  MAX_CLARIFY_ATTEMPTS: 2,
+
+  GEMINI_API_KEY:
+    window.GEMINI_API_KEY || "",
+
+  GEMINI_MODEL:
+    "gemini-2.5-flash"
+};
+
+/* ==========================================
+   STATES
+========================================== */
+
+const STATES = {
+  AWAIT_PRODUCT: "AWAIT_PRODUCT",
+  AWAIT_START: "AWAIT_START",
+  SETUP_STEP: "SETUP_STEP",
+  FALLBACK: "FALLBACK",
+  COMPLETE: "COMPLETE"
+};
+
+/* ==========================================
+   APP STATE
+========================================== */
+
+const AppState = {
+  appState: STATES.AWAIT_PRODUCT,
+
+  catalog: {},
+
+  currentProduct: null,
+
+  stepIndex: 0,
+
+  clarifyAttempts: 0,
+
+  transcript: "",
+
+  isListening: false,
+
+  isSpeaking: false,
+
+  qrScannerActive: false,
+
+  demoMode: CONFIG.DEMO_MODE
+};
+
+/* ==========================================
+   DOM CACHE
+========================================== */
+
+const DOM = {};
+
+/* ==========================================
+   LOGGER
+========================================== */
+
+function log(...args) {
+  if (CONFIG.DEBUG) {
+    console.log("[APP]", ...args);
+  }
+}
+
+/* ==========================================
+   DOM CACHE
+========================================== */
+
+function cacheDOM() {
+  log("Caching DOM elements...");
+
+  DOM.statusBadge =
+    document.getElementById("status-badge");
+
+  DOM.transcriptText =
+    document.getElementById("transcript-text");
+
+  DOM.welcomeScreen =
+    document.getElementById("welcome-screen");
+
+  DOM.productScreen =
+    document.getElementById("product-screen");
+
+  DOM.setupScreen =
+    document.getElementById("setup-screen");
+
+  DOM.fallbackScreen =
+    document.getElementById("fallback-screen");
+
+  DOM.completionScreen =
+    document.getElementById("completion-screen");
+
+  DOM.demoProducts =
+    document.getElementById("demo-products");
+
+  DOM.stepCounter =
+    document.getElementById("step-counter");
+
+  DOM.instructionText =
+    document.getElementById("instruction-text");
+
+  DOM.questionText =
+    document.getElementById("question-text");
+
+  DOM.productName =
+    document.getElementById("product-name");
+
+  DOM.productConfirmation =
+    document.getElementById(
+      "product-confirmation"
+    );
+
+  DOM.bonusTip =
+    document.getElementById("bonus-tip");
+
+  log("DOM cache complete");
+}
+
+/* ==========================================
+   UTILITIES
+========================================== */
+
+function show(element) {
+  if (!element) return;
+
+  element.hidden = false;
+}
+
+function hide(element) {
+  if (!element) return;
+
+  element.hidden = true;
+}
+
+function updateText(element, text) {
+  if (!element) return;
+
+  element.textContent = text;
+}
+
+/* ==========================================
+   PHASE 6: PRODUCT ENGINE
+========================================== */
+
+async function loadCatalog() {
+  try {
+    const response = await fetch("catalog.json");
+    AppState.catalog = await response.json();
+    log("Catalog Loaded", AppState.catalog);
+  } catch (error) {
+    console.error("Catalog Load Failed", error);
+  }
+}
+
+function getProduct(id) {
+  return AppState.catalog[id];
+}
+
+function findProductByCode(code) {
+  return Object.values(AppState.catalog).find(
+    (product) => product.product_code === code
+  );
+}
+
+function findProductByQR(qrId) {
+  return Object.values(AppState.catalog).find(
+    (product) => product.qr_id === qrId
+  );
+}
+
+function findProductByVoice(text) {
+  const query = text.toLowerCase();
+  return Object.values(AppState.catalog).find((product) =>
+    Array.isArray(product.voice_aliases) &&
+    product.voice_aliases.some((alias) =>
+      query.includes(alias.toLowerCase())
+    )
+  );
+}
+
+function resetSession() {
+  AppState.stepIndex = 0;
+  AppState.clarifyAttempts = 0;
+  AppState.transcript = "";
+}
+
+function loadProduct(productId) {
+  const product = getProduct(productId);
+  if (!product) {
+    return;
+  }
+  resetSession();
+  AppState.currentProduct = product;
+  updateText(DOM.productName, product.name);
+  updateText(
+    DOM.productConfirmation,
+    `Ready to setup ${product.name}?`
+  );
+}
+
+function getCurrentStep() {
+  if (!AppState.currentProduct || !Array.isArray(AppState.currentProduct.steps)) {
+    return null;
+  }
+  return AppState.currentProduct.steps[AppState.stepIndex];
+}
+
+function renderCurrentStep() {
+  const step = getCurrentStep();
+  if (!step) return;
+  updateText(
+    DOM.stepCounter,
+    `Step ${AppState.stepIndex + 1} of ${AppState.currentProduct.steps.length}`
+  );
+  updateText(DOM.instructionText, step.instruction);
+  updateText(DOM.questionText, step.confirm_question);
+}
+
+/* ==========================================
+   PHASE 7: STATE MACHINE
+========================================== */
+
+function transition(newState) {
+  AppState.appState = newState;
+  render();
+}
+
+function dispatch(event, payload = {}) {
+  log("Dispatch:", event, payload);
+  stateMachine(event, payload);
+}
+
+function stateMachine(event, payload) {
+  switch (event) {
+    case "PRODUCT_FOUND":
+      loadProduct(payload.productId);
+      transition(STATES.AWAIT_START);
+      break;
+
+    case "START_SETUP":
+      transition(STATES.SETUP_STEP);
+      break;
+
+    case "STEP_ADVANCED":
+      if (!AppState.currentProduct || !Array.isArray(AppState.currentProduct.steps)) {
+        break;
+      }
+      AppState.stepIndex++;
+      if (AppState.stepIndex >= AppState.currentProduct.steps.length) {
+        transition(STATES.COMPLETE);
+      } else {
+        transition(STATES.SETUP_STEP);
+      }
+      break;
+
+    case "RESTART":
+      resetSession();
+      AppState.currentProduct = null;
+      transition(STATES.AWAIT_PRODUCT);
+      break;
+  }
+}
+
+/* ==========================================
+   SCREEN RENDERING
+========================================== */
+
+function hideAllScreens() {
+  hide(DOM.welcomeScreen);
+  hide(DOM.productScreen);
+  hide(DOM.setupScreen);
+  hide(DOM.fallbackScreen);
+  hide(DOM.completionScreen);
+}
+
+function renderScreen() {
+  hideAllScreens();
+
+  switch (AppState.appState) {
+    case STATES.AWAIT_PRODUCT:
+      show(DOM.welcomeScreen);
+      break;
+
+    case STATES.AWAIT_START:
+      show(DOM.productScreen);
+      break;
+
+    case STATES.SETUP_STEP:
+      show(DOM.setupScreen);
+      break;
+
+    case STATES.FALLBACK:
+      show(DOM.fallbackScreen);
+      break;
+
+    case STATES.COMPLETE:
+      show(DOM.completionScreen);
+      break;
+
+    default:
+      show(DOM.welcomeScreen);
+  }
+}
+
+/* ==========================================
+   STATUS RENDERING
+========================================== */
+
+function renderStatus() {
+  let status = "READY";
+
+  if (AppState.isListening) {
+    status = "LISTENING";
+  }
+
+  if (AppState.isSpeaking) {
+    status = "SPEAKING";
+  }
+
+  updateText(
+    DOM.statusBadge,
+    status
+  );
+}
+
+/* ==========================================
+   TRANSCRIPT RENDERING
+========================================== */
+
+function renderTranscript() {
+  updateText(
+    DOM.transcriptText,
+    AppState.transcript ||
+      "Waiting for input..."
+  );
+}
+
+/* ==========================================
+   MASTER RENDER
+========================================== */
+
+function render() {
+  renderScreen();
+
+  renderStatus();
+
+  renderTranscript();
+
+  renderCurrentStep();
+
+  log(
+    "Rendered state:",
+    AppState.appState
+  );
+}
+
+/* ==========================================
+   EVENT BINDINGS
+========================================== */
+
+function bindEvents() {
+  log("Binding events...");
+
+  const demoMixer =
+    document.getElementById(
+      "demo-mixer"
+    );
+
+  const demoPurifier =
+    document.getElementById(
+      "demo-purifier"
+    );
+
+  const demoInverter =
+    document.getElementById(
+      "demo-inverter"
+    );
+
+  const startBtn =
+    document.getElementById(
+      "start-btn"
+    );
+
+  const yesBtn =
+    document.getElementById(
+      "yes-btn"
+    );
+
+  if (demoMixer) {
+    demoMixer.addEventListener(
+      "click",
+      () => {
+        log(
+          "Demo Mixer Clicked"
+        );
+
+        dispatch(
+          "PRODUCT_FOUND",
+          {
+            productId:
+              "mixer_grinder_v1"
+          }
+        );
+      }
+    );
+  }
+
+  if (demoPurifier) {
+    demoPurifier.addEventListener(
+      "click",
+      () => {
+        log(
+          "Demo Purifier Clicked"
+        );
+
+        dispatch(
+          "PRODUCT_FOUND",
+          {
+            productId:
+              "water_purifier_v1"
+          }
+        );
+      }
+    );
+  }
+
+  if (demoInverter) {
+    demoInverter.addEventListener(
+      "click",
+      () => {
+        log(
+          "Demo Inverter Clicked"
+        );
+
+        dispatch(
+          "PRODUCT_FOUND",
+          {
+            productId:
+              "inverter_v1"
+          }
+        );
+      }
+    );
+  }
+
+  if (startBtn) {
+    startBtn.addEventListener(
+      "click",
+      () => {
+        dispatch(
+          "START_SETUP"
+        );
+      }
+    );
+  }
+
+  // Temporary test listener for Phase 6 + 7 progression
+  if (yesBtn) {
+    yesBtn.addEventListener(
+      "click",
+      () => {
+        dispatch(
+          "STEP_ADVANCED"
+        );
+      }
+    );
+  }
+}
+
+/* ==========================================
+   INITIALIZATION
+========================================== */
+
+async function initializeApp() {
+  log(
+    "Initializing application..."
+  );
+
+  cacheDOM();
+
+  await loadCatalog();
+
+  bindEvents();
+
+  render();
+
+  log(
+    "Application initialized"
+  );
+}
+
+/* ==========================================
+   APP START
+========================================== */
+
+document.addEventListener(
+  "DOMContentLoaded",
+  initializeApp
+);

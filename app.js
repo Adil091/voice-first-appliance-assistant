@@ -7,7 +7,35 @@ const CONFIG = {
   DEBUG: true,
 
   MAX_CLARIFY_ATTEMPTS: 2,
-  
+
+  INTENT_CONFIDENCE_WORDS: {
+    ADVANCE: [
+      "yes",
+      "haan",
+      "ha",
+      "done",
+      "ho gaya",
+      "hogaya",
+      "completed",
+      "correct",
+      "finished"
+    ],
+
+    REPEAT: [
+      "repeat",
+      "again",
+      "dobara",
+      "once more"
+    ],
+
+    FALLBACK: [
+      "help",
+      "stop",
+      "call someone",
+      "support"
+    ]
+  },
+
   GEMINI_API_KEY:
     window.GEMINI_API_KEY || "",
 
@@ -292,10 +320,25 @@ let recognition = null;
 let speechSupported = false;
 
 function startListening() {
-  if (!speechSupported || !recognition) {
+  console.log(
+    "START LISTENING CALLED"
+  );
+
+  if (
+    !speechSupported ||
+    !recognition
+  ) {
+    console.log(
+      "Speech Not Supported"
+    );
     return;
   }
-  recognition.start();
+
+  try {
+    recognition.start();
+  } catch (error) {
+    console.error(error);
+  }
 }
 
 function stopListening() {
@@ -303,17 +346,6 @@ function stopListening() {
     return;
   }
   recognition.stop();
-}
-
-function handleTranscript(transcript) {
-  AppState.transcript = transcript;
-  render();
-  log("Transcript:", transcript);
-
-  // Temporary test logic until Local Intent Engine in Phase 10
-  if (String(transcript || "").toLowerCase().includes("next")) {
-    dispatch("STEP_ADVANCED");
-  }
 }
 
 function speak(text) {
@@ -339,6 +371,22 @@ function speak(text) {
   utterance.onend = () => {
     AppState.isSpeaking = false;
     render();
+
+    // Auto listen after speaking
+    if (
+      AppState.appState === STATES.SETUP_STEP
+    ) {
+      setTimeout(() => {
+        try {
+          startListening();
+        } catch (error) {
+          console.error(
+            "Auto listening failed",
+            error
+          );
+        }
+      }, 500);
+    }
   };
 
   window.speechSynthesis.speak(utterance);
@@ -365,6 +413,9 @@ function initializeSpeech() {
   speechSupported = true;
 
   recognition.onstart = () => {
+    console.log(
+      "MIC ACTIVE"
+    );
     AppState.isListening = true;
     render();
   };
@@ -374,30 +425,323 @@ function initializeSpeech() {
     render();
   };
 
-recognition.onerror = (event) => {
+  recognition.onerror = (event) => {
+    console.error(
+      "Speech Error Type:",
+      event.error
+    );
 
-  console.error(
-    "Speech Error Type:",
-    event.error
-  );
+    console.error(
+      "Speech Error Message:",
+      event.message
+    );
 
-  console.error(
-    "Speech Error Message:",
-    event.message
-  );
+    AppState.isListening = false;
 
-  AppState.isListening = false;
-
-  render();
-};
+    render();
+  };
 
   recognition.onresult = (event) => {
+    console.log(
+      "VOICE DETECTED"
+    );
+
     const transcript =
       event.results[0][0].transcript;
-    handleTranscript(transcript);
+
+    handleTranscript(
+      transcript
+    );
   };
 
   log("Speech initialized");
+}
+
+function classifyLocally(
+  transcript
+) {
+  const text =
+    String(transcript || "").toLowerCase();
+
+  for (const word of CONFIG
+    .INTENT_CONFIDENCE_WORDS
+    .ADVANCE) {
+    if (
+      text.includes(word)
+    ) {
+      return {
+        source: "local",
+        action: "advance"
+      };
+    }
+  }
+
+  for (const word of CONFIG
+    .INTENT_CONFIDENCE_WORDS
+    .REPEAT) {
+    if (
+      text.includes(word)
+    ) {
+      return {
+        source: "local",
+        action: "repeat"
+      };
+    }
+  }
+
+  for (const word of CONFIG
+    .INTENT_CONFIDENCE_WORDS
+    .FALLBACK) {
+    if (
+      text.includes(word)
+    ) {
+      return {
+        source: "local",
+        action: "fallback"
+      };
+    }
+  }
+
+  return null;
+}
+
+/* ==========================================
+   GEMINI INTENT ENGINE
+========================================== */
+
+function hasGeminiKey() {
+  return Boolean(
+    CONFIG.GEMINI_API_KEY &&
+    CONFIG.GEMINI_API_KEY
+      .trim()
+      .length > 0
+  );
+}
+
+function buildPrompt(
+  transcript
+) {
+  const step =
+    getCurrentStep();
+
+  return `
+You are a setup assistant.
+
+Current Instruction:
+${step?.instruction}
+
+Confirmation Question:
+${step?.confirm_question}
+
+User Reply:
+"${transcript}"
+
+Return ONLY JSON.
+
+{
+"action":"advance|repeat|clarify|fallback"
+}
+`;
+}
+
+function validateAIAction(
+  response
+) {
+  const allowed = [
+    "advance",
+    "repeat",
+    "clarify",
+    "fallback",
+    "complete"
+  ];
+
+  if (
+    !response ||
+    !allowed.includes(
+      response.action
+    )
+  ) {
+    return {
+      action: "clarify"
+    };
+  }
+
+  return response;
+}
+
+function parseGeminiResponse(
+  text
+) {
+  try {
+    const cleaned =
+      String(text || "")
+        .replace(
+          /```json/g,
+          ""
+        )
+        .replace(
+          /```/g,
+          ""
+        )
+        .trim();
+
+    const parsed =
+      JSON.parse(
+        cleaned
+      );
+
+    return validateAIAction(
+      parsed
+    );
+  } catch (error) {
+    console.error(
+      "Parse Error",
+      error
+    );
+
+    return {
+      action: "clarify"
+    };
+  }
+}
+
+async function callGemini(
+  transcript
+) {
+  if (
+    !hasGeminiKey()
+  ) {
+    console.warn(
+      "Gemini key not configured"
+    );
+
+    return {
+      action: "clarify"
+    };
+  }
+
+  try {
+    const prompt =
+      buildPrompt(
+        transcript
+      );
+
+    const response =
+      await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${CONFIG.GEMINI_MODEL}:generateContent?key=${CONFIG.GEMINI_API_KEY}`,
+        {
+          method: "POST",
+
+          headers: {
+            "Content-Type":
+              "application/json"
+          },
+
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  {
+                    text: prompt
+                  }
+                ]
+              }
+            ]
+          })
+        }
+      );
+
+    const data =
+      await response.json();
+
+    const text =
+      data
+        ?.candidates?.[0]
+        ?.content?.parts?.[0]
+        ?.text;
+
+    return parseGeminiResponse(
+      text
+    );
+  } catch (error) {
+    console.error(
+      "Gemini Failed",
+      error
+    );
+
+    return {
+      action: "clarify"
+    };
+  }
+}
+
+function handleAction(
+  action
+) {
+  const step = getCurrentStep();
+
+  switch (action) {
+    case "advance":
+      dispatch(
+        "STEP_ADVANCED"
+      );
+      break;
+
+    case "repeat":
+      speak(
+        `${step?.instruction || ""} ${step?.confirm_question || ""}`.trim()
+      );
+      break;
+
+    case "fallback":
+      transition(
+        "FALLBACK"
+      );
+      break;
+
+    case "clarify":
+      speak(
+        "Can you please confirm if the step is complete?"
+      );
+      break;
+  }
+}
+
+async function handleTranscript(
+  transcript
+) {
+  AppState.transcript =
+    transcript;
+
+  render();
+
+  log(
+    "Transcript:",
+    transcript
+  );
+
+  const localResult =
+    classifyLocally(
+      transcript
+    );
+
+  if (
+    localResult
+  ) {
+    handleAction(
+      localResult.action
+    );
+    return;
+  }
+
+  const aiResult =
+    await callGemini(
+      transcript
+    );
+
+  handleAction(
+    aiResult.action
+  );
 }
 
 /* ==========================================
@@ -440,7 +784,10 @@ function stateMachine(event, payload) {
       AppState.stepIndex++;
       if (AppState.stepIndex >= AppState.currentProduct.steps.length) {
         renderCompletionTip();
-        transition(STATES.COMPLETE);
+        speak(
+          "Congratulations. Setup completed successfully."
+        );
+        transition("COMPLETE");
       } else {
         transition(STATES.SETUP_STEP);
       }

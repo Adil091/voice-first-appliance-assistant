@@ -1,0 +1,133 @@
+{
+  "mixer_grinder_v1": {
+    "name": "Mixer Grinder",
+    "qr_id": "mixer_grinder_v1",
+    "voice_aliases": [
+      "mixer",
+      "mixi",
+      "mixer grinder"
+    ],
+    "fallback_number": "1800-111-111",
+    "bonus_tip": "For smoother chutney, use pulse mode briefly before continuous grinding.",
+    "steps": [
+      {
+        "id": 1,
+        "instruction": "Remove all packaging materials and place the mixer grinder on a flat kitchen surface.",
+        "confirm_question": "Is the mixer placed on a stable flat surface?",
+        "troubleshoot_tip": "Move it to a flat counter if it feels uneven."
+      },
+      {
+        "id": 2,
+        "instruction": "Place the jar on the motor base and align the guide marks.",
+        "confirm_question": "Can you see the guide marks lined up?",
+        "troubleshoot_tip": "Rotate the jar slowly until it sits correctly."
+      },
+      {
+        "id": 3,
+        "instruction": "Turn the jar clockwise until it locks into place.",
+        "confirm_question": "Did the jar lock securely?",
+        "troubleshoot_tip": "Lift the jar and place it again before turning."
+      },
+      {
+        "id": 4,
+        "instruction": "Close the jar lid firmly.",
+        "confirm_question": "Is the lid completely closed?",
+        "troubleshoot_tip": "Press gently around the edge to ensure it is sealed."
+      },
+      {
+        "id": 5,
+        "instruction": "Plug the mixer into a power socket and briefly turn it on at the lowest speed.",
+        "confirm_question": "Did the mixer start successfully?",
+        "troubleshoot_tip": "Check the power connection and jar placement."
+      }
+    ]
+  },
+
+  "water_purifier_v1": {
+    "name": "Water Purifier",
+    "qr_id": "water_purifier_v1",
+    "voice_aliases": [
+      "water purifier",
+      "purifier",
+      "water filter"
+    ],
+    "fallback_number": "1800-222-222",
+    "bonus_tip": "Set a reminder to check the filter status every six months.",
+    "steps": [
+      {
+        "id": 1,
+        "instruction": "Place the purifier near both a water source and a power outlet.",
+        "confirm_question": "Is the purifier positioned near water and power connections?",
+        "troubleshoot_tip": "Move it closer to avoid stretching pipes or cables."
+      },
+      {
+        "id": 2,
+        "instruction": "Connect the inlet water pipe to the purifier inlet.",
+        "confirm_question": "Is the inlet pipe connected?",
+        "troubleshoot_tip": "Push the pipe firmly into the connector."
+      },
+      {
+        "id": 3,
+        "instruction": "Connect the drain pipe securely.",
+        "confirm_question": "Is the drain pipe attached correctly?",
+        "troubleshoot_tip": "Check both ends of the drain pipe connection."
+      },
+      {
+        "id": 4,
+        "instruction": "Plug the purifier into a power outlet and switch it on.",
+        "confirm_question": "Is the purifier powered on?",
+        "troubleshoot_tip": "Make sure the wall switch is turned on."
+      },
+      {
+        "id": 5,
+        "instruction": "Open the water inlet valve and allow water to enter the purifier.",
+        "confirm_question": "Is water flowing into the purifier?",
+        "troubleshoot_tip": "Verify that the inlet valve is fully open."
+      }
+    ]
+  },
+
+  "inverter_v1": {
+    "name": "Home Inverter",
+    "qr_id": "inverter_v1",
+    "voice_aliases": [
+      "inverter",
+      "ups",
+      "home inverter"
+    ],
+    "fallback_number": "1800-333-333",
+    "bonus_tip": "Run a quick backup test once a month to check battery health.",
+    "steps": [
+      {
+        "id": 1,
+        "instruction": "Place the inverter in a dry and well ventilated location.",
+        "confirm_question": "Is the inverter placed in a dry area?",
+        "troubleshoot_tip": "Move it away from direct sunlight or moisture."
+      },
+      {
+        "id": 2,
+        "instruction": "Check that all visible cables appear securely connected.",
+        "confirm_question": "Do the cables appear properly connected?",
+        "troubleshoot_tip": "Contact support if any cable looks disconnected."
+      },
+      {
+        "id": 3,
+        "instruction": "Connect the inverter plug to a power outlet if required.",
+        "confirm_question": "Is the inverter receiving power?",
+        "troubleshoot_tip": "Verify that the wall socket has power."
+      },
+      {
+        "id": 4,
+        "instruction": "Press the power button once to turn on the inverter.",
+        "confirm_question": "Did the display or indicator light turn on?",
+        "troubleshoot_tip": "Wait a few seconds after pressing the button."
+      },
+      {
+        "id": 5,
+        "instruction": "Check the indicator lights for normal operating status.",
+        "confirm_question": "Does the inverter show normal operation?",
+        "troubleshoot_tip": "Look for any warning or error indicators."
+      }
+    ]
+  }
+}

@@ -120,6 +120,18 @@ function cacheDOM() {
   DOM.bonusTip =
     document.getElementById("bonus-tip");
 
+  DOM.enterCodeBtn =
+    document.getElementById("enter-code-btn");
+
+  DOM.codeModal =
+    document.getElementById("code-modal");
+
+  DOM.productCodeInput =
+    document.getElementById("product-code-input");
+
+  DOM.findProductBtn =
+    document.getElementById("find-product-btn");
+
   log("DOM cache complete");
 }
 
@@ -164,8 +176,16 @@ function getProduct(id) {
 }
 
 function findProductByCode(code) {
+  const normalized = String(code || "")
+    .trim()
+    .toUpperCase();
+  if (!normalized) return undefined;
+
   return Object.values(AppState.catalog).find(
-    (product) => product.product_code === code
+    (product) =>
+      String(product.product_code || "")
+        .trim()
+        .toUpperCase() === normalized
   );
 }
 
@@ -176,12 +196,13 @@ function findProductByQR(qrId) {
 }
 
 function findProductByVoice(text) {
-  const query = text.toLowerCase();
-  return Object.values(AppState.catalog).find((product) =>
-    Array.isArray(product.voice_aliases) &&
-    product.voice_aliases.some((alias) =>
-      query.includes(alias.toLowerCase())
-    )
+  const query = String(text || "").toLowerCase();
+  return Object.values(AppState.catalog).find(
+    (product) =>
+      Array.isArray(product.voice_aliases) &&
+      product.voice_aliases.some((alias) =>
+        query.includes(alias.toLowerCase())
+      )
   );
 }
 
@@ -206,7 +227,10 @@ function loadProduct(productId) {
 }
 
 function getCurrentStep() {
-  if (!AppState.currentProduct || !Array.isArray(AppState.currentProduct.steps)) {
+  if (
+    !AppState.currentProduct ||
+    !Array.isArray(AppState.currentProduct.steps)
+  ) {
     return null;
   }
   return AppState.currentProduct.steps[AppState.stepIndex];
@@ -221,6 +245,15 @@ function renderCurrentStep() {
   );
   updateText(DOM.instructionText, step.instruction);
   updateText(DOM.questionText, step.confirm_question);
+}
+
+function renderCompletionTip() {
+  if (!DOM.bonusTip) return;
+  const tip =
+    AppState.currentProduct && AppState.currentProduct.bonus_tip
+      ? AppState.currentProduct.bonus_tip
+      : "Your appliance setup is complete.";
+  updateText(DOM.bonusTip, tip);
 }
 
 /* ==========================================
@@ -249,11 +282,15 @@ function stateMachine(event, payload) {
       break;
 
     case "STEP_ADVANCED":
-      if (!AppState.currentProduct || !Array.isArray(AppState.currentProduct.steps)) {
+      if (
+        !AppState.currentProduct ||
+        !Array.isArray(AppState.currentProduct.steps)
+      ) {
         break;
       }
       AppState.stepIndex++;
       if (AppState.stepIndex >= AppState.currentProduct.steps.length) {
+        renderCompletionTip();
         transition(STATES.COMPLETE);
       } else {
         transition(STATES.SETUP_STEP);
@@ -393,6 +430,16 @@ function bindEvents() {
       "yes-btn"
     );
 
+  const restartBtn =
+    document.getElementById(
+      "restart-btn"
+    );
+
+  const newProductBtn =
+    document.getElementById(
+      "new-product-btn"
+    );
+
   if (demoMixer) {
     demoMixer.addEventListener(
       "click",
@@ -469,6 +516,57 @@ function bindEvents() {
         dispatch(
           "STEP_ADVANCED"
         );
+      }
+    );
+  }
+
+  if (restartBtn) {
+    restartBtn.addEventListener(
+      "click",
+      () => {
+        dispatch("RESTART");
+      }
+    );
+  }
+
+  if (newProductBtn) {
+    newProductBtn.addEventListener(
+      "click",
+      () => {
+        dispatch("RESTART");
+      }
+    );
+  }
+
+  if (DOM.enterCodeBtn && DOM.codeModal) {
+    DOM.enterCodeBtn.addEventListener(
+      "click",
+      () => {
+        DOM.codeModal.hidden = !DOM.codeModal.hidden;
+        if (!DOM.codeModal.hidden && DOM.productCodeInput) {
+          DOM.productCodeInput.focus();
+        }
+      }
+    );
+  }
+
+  if (DOM.findProductBtn && DOM.productCodeInput) {
+    DOM.findProductBtn.addEventListener(
+      "click",
+      () => {
+        const match = findProductByCode(
+          DOM.productCodeInput.value
+        );
+        if (match) {
+          hide(DOM.codeModal);
+          DOM.productCodeInput.value = "";
+          dispatch("PRODUCT_FOUND", {
+            productId: match.id
+          });
+        } else {
+          AppState.transcript = `No product found for code "${DOM.productCodeInput.value.trim()}"`;
+          renderTranscript();
+        }
       }
     );
   }

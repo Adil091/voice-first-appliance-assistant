@@ -241,6 +241,14 @@ function updateText(element, text) {
    PHASE 6: PRODUCT ENGINE
 ========================================== */
 
+const EMERGENCY_CATALOG = {
+  mixer_grinder_v1: {
+    name: "Mixer Grinder",
+    qr_id: "mixer_grinder_v1",
+    steps: []
+  }
+};
+
 async function loadCatalog() {
   try {
     const response = await fetch("catalog.json");
@@ -248,6 +256,7 @@ async function loadCatalog() {
     log("Catalog Loaded", AppState.catalog);
   } catch (error) {
     console.error("Catalog Load Failed", error);
+    AppState.catalog = EMERGENCY_CATALOG;
   }
 }
 
@@ -464,6 +473,18 @@ function initializeSpeech() {
       "Speech Error Message:",
       event.message
     );
+
+    if (event.error === "not-allowed") {
+      AppState.transcript =
+        "Microphone permission denied.";
+      render();
+    }
+
+    if (event.error === "network") {
+      AppState.transcript =
+        "Speech service unavailable.";
+      render();
+    }
 
     AppState.isListening = false;
 
@@ -871,10 +892,12 @@ async function startQRScanner() {
         300
       );
   } catch (error) {
-    console.error(
-      "QR Error:",
-      error
-    );
+    console.error(error);
+
+    AppState.transcript =
+      "Camera access denied. Use voice or product code.";
+
+    render();
   }
 }
 
@@ -945,9 +968,40 @@ function scanQRFrame() {
     return;
   }
 
+  const qrData =
+    code.data.trim();
+
   console.log(
     "QR FOUND:",
-    code.data
+    qrData
+  );
+
+  const productKey =
+    Object.keys(
+      AppState.catalog
+    ).find(
+      key =>
+        AppState.catalog[key]
+          .qr_id === qrData
+    );
+
+  if (!productKey) {
+    AppState.transcript =
+      "Unknown product QR code";
+
+    render();
+
+    return;
+  }
+
+  stopQRScanner();
+
+  dispatch(
+    "PRODUCT_FOUND",
+    {
+      productId:
+        productKey
+    }
   );
 }
 

@@ -846,6 +846,7 @@ async function handleTranscript(transcript) {
 ========================================== */
 
 let qrStream = null;
+let qrScanInterval = null;
 
 async function startQRScanner() {
   try {
@@ -858,23 +859,96 @@ async function startQRScanner() {
 
     if (DOM.qrVideo) {
       DOM.qrVideo.srcObject = qrStream;
+      await DOM.qrVideo.play();
     }
 
     show(DOM.qrOverlay);
     AppState.qrScannerActive = true;
+
+    qrScanInterval =
+      setInterval(
+        scanQRFrame,
+        300
+      );
   } catch (error) {
-    console.error(error);
+    console.error(
+      "QR Error:",
+      error
+    );
   }
 }
 
 function stopQRScanner() {
-  if (qrStream) {
-    qrStream.getTracks().forEach((track) => track.stop());
+  if (qrScanInterval) {
+    clearInterval(
+      qrScanInterval
+    );
+    qrScanInterval = null;
   }
 
-  qrStream = null;
+  if (qrStream) {
+    qrStream.getTracks().forEach((track) => track.stop());
+    qrStream = null;
+  }
+
   AppState.qrScannerActive = false;
   hide(DOM.qrOverlay);
+}
+
+function scanQRFrame() {
+  if (
+    !DOM.qrVideo ||
+    !DOM.qrCanvas
+  ) {
+    return;
+  }
+
+  if (
+    !DOM.qrVideo.videoWidth
+  ) {
+    return;
+  }
+
+  const canvas =
+    DOM.qrCanvas;
+
+  const ctx =
+    canvas.getContext("2d");
+
+  canvas.width =
+    DOM.qrVideo.videoWidth;
+
+  canvas.height =
+    DOM.qrVideo.videoHeight;
+
+  ctx.drawImage(
+    DOM.qrVideo,
+    0,
+    0
+  );
+
+  const imageData =
+    ctx.getImageData(
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+
+  const code = jsQR(
+    imageData.data,
+    canvas.width,
+    canvas.height
+  );
+
+  if (!code) {
+    return;
+  }
+
+  console.log(
+    "QR FOUND:",
+    code.data
+  );
 }
 
 /* ==========================================

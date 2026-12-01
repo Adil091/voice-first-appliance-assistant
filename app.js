@@ -12,10 +12,12 @@ const CONFIG = {
     ADVANCE: [
       "step completed",
       "completed",
-      "continue setup",
-      "next step",
-      "finished",
+      "complete",
       "done",
+      "finished",
+      "continue",
+      "next step",
+      "continue setup",
       "yes"
     ],
 
@@ -138,11 +140,17 @@ function cacheDOM() {
   DOM.completionScreen =
     document.getElementById("completion-screen");
 
+  DOM.completionTitle =
+    document.getElementById("completion-title");
+
   DOM.demoProducts =
     document.getElementById("demo-products");
 
   DOM.stepCounter =
     document.getElementById("step-counter");
+
+  DOM.progressFill =
+    document.getElementById("progress-fill");
 
   DOM.instructionText =
     document.getElementById("instruction-text");
@@ -249,6 +257,15 @@ const EMERGENCY_CATALOG = {
   }
 };
 
+const successMessages = {
+  mixer_grinder_v1:
+    "Your Mixer Grinder is ready to use.",
+  water_purifier_v1:
+    "Your Water Purifier is ready for use.",
+  inverter_v1:
+    "Your Home Inverter is now configured."
+};
+
 async function loadCatalog() {
   try {
     const response = await fetch("catalog.json");
@@ -334,6 +351,15 @@ function renderCurrentStep() {
     DOM.stepCounter,
     `Step ${AppState.stepIndex + 1} of ${AppState.currentProduct.steps.length}`
   );
+
+  if (DOM.progressFill) {
+    const percent =
+      ((AppState.stepIndex + 1) /
+        AppState.currentProduct.steps.length) *
+      100;
+    DOM.progressFill.style.width = `${percent}%`;
+  }
+
   updateText(DOM.instructionText, step.instruction);
   updateText(DOM.questionText, step.confirm_question);
 
@@ -342,9 +368,26 @@ function renderCurrentStep() {
     !AppState.currentStepAlreadySpoken
   ) {
     AppState.currentStepAlreadySpoken = true;
-    const message = `${step.instruction}. ${step.confirm_question}`;
+    const message = `${step.instruction}.
+${step.confirm_question}
+
+Say:
+Step Completed,
+Repeat Instruction,
+or I Need Help.`;
     speak(message);
   }
+}
+
+function renderCompletionScreen() {
+  const productId = AppState.currentProduct?.id;
+  const heading =
+    (productId && successMessages[productId]) ||
+    (AppState.currentProduct?.name
+      ? `Your ${AppState.currentProduct.name} is ready to use.`
+      : "Setup Complete");
+  updateText(DOM.completionTitle, heading);
+  renderCompletionTip();
 }
 
 function renderCompletionTip() {
@@ -1052,7 +1095,7 @@ function stateMachine(event, payload) {
       AppState.stepIndex++;
 
       if (AppState.stepIndex >= AppState.currentProduct.steps.length) {
-        renderCompletionTip();
+        renderCompletionScreen();
         speak(
           "Congratulations. Setup completed successfully."
         );

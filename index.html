@@ -179,6 +179,10 @@
                     Step 1 of 5
                 </div>
 
+                <div id="progress-bar">
+                    <div id="progress-fill"></div>
+                </div>
+
                 <div id="instruction-card">
 
                     <p id="instruction-text">
@@ -188,6 +192,14 @@
                     <p id="question-text">
                         Confirmation question appears here.
                     </p>
+
+                    <div id="voice-help">
+                        Say:
+                        <strong>Step Completed</strong>,
+                        <strong>Repeat Instruction</strong>,
+                        or
+                        <strong>I Need Help</strong>
+                    </div>
 
                 </div>
 
@@ -208,28 +220,32 @@
 
                 <div class="action-group">
 
-                    <button
-                        id="yes-btn"
-                        type="button"
-                    >
+                    <button id="setup-mic-btn" type="button">
+                        🎤 Answer
+                    </button>
+
+                    <button id="yes-btn" type="button">
                         Yes
                     </button>
 
-                    <button
-                        id="no-btn"
-                        type="button"
-                    >
+                    <button id="no-btn" type="button">
                         No
                     </button>
 
-                    <button
-                        id="repeat-btn"
-                        type="button"
-                    >
+                    <button id="repeat-btn" type="button">
                         Repeat
                     </button>
 
                 </div>
+
+                <input
+                    id="text-command-input"
+                    placeholder="Type: step completed"
+                />
+
+                <button id="send-command-btn">
+                    Send
+                </button>
 
             </section>
 
@@ -388,6 +404,7 @@
 
 
     <!-- APP SCRIPT -->
+    <script src="https://cdn.jsdelivr.net/npm/jsqr/dist/jsQR.js"></script>
     <script src="app.js"></script>
 
 </body>

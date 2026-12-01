@@ -10,29 +10,36 @@ const CONFIG = {
 
   INTENT_CONFIDENCE_WORDS: {
     ADVANCE: [
-      "yes",
-      "haan",
-      "ha",
-      "done",
-      "ho gaya",
-      "hogaya",
+      "step completed",
       "completed",
-      "correct",
-      "finished"
+      "continue setup",
+      "next step",
+      "finished",
+      "done",
+      "yes"
     ],
 
     REPEAT: [
+      "repeat instruction",
       "repeat",
-      "again",
-      "dobara",
-      "once more"
+      "again"
     ],
 
     FALLBACK: [
-      "help",
-      "stop",
-      "call someone",
-      "support"
+      "i need help",
+      "need help",
+      "support",
+      "help"
+    ],
+
+    NEGATIVE: [
+      "no",
+      "nah",
+      "not done",
+      "incomplete",
+      "not yet",
+      "problem",
+      "issue"
     ]
   },
 
@@ -73,6 +80,10 @@ const AppState = {
   transcript: "",
 
   lastSpokenMessage: "",
+
+  currentStepAlreadySpoken: false,
+
+  processingVoice: false,
 
   isListening: false,
 
@@ -177,6 +188,30 @@ function cacheDOM() {
   DOM.repeatBtn =
     document.getElementById("repeat-btn");
 
+  DOM.setupMicBtn =
+    document.getElementById("setup-mic-btn");
+
+  DOM.textCommandInput =
+    document.getElementById("text-command-input");
+
+  DOM.sendCommandBtn =
+    document.getElementById("send-command-btn");
+
+  DOM.scanQrBtn =
+    document.getElementById("scan-qr-btn");
+
+  DOM.qrOverlay =
+    document.getElementById("qr-overlay");
+
+  DOM.closeQrBtn =
+    document.getElementById("close-qr-btn");
+
+  DOM.qrVideo =
+    document.getElementById("qr-video");
+
+  DOM.qrCanvas =
+    document.getElementById("qr-canvas");
+
   log("DOM cache complete");
 }
 
@@ -256,6 +291,7 @@ function resetSession() {
   AppState.clarifyAttempts = 0;
   AppState.transcript = "";
   AppState.lastSpokenMessage = "";
+  AppState.currentStepAlreadySpoken = false;
 }
 
 function loadProduct(productId) {
@@ -292,13 +328,13 @@ function renderCurrentStep() {
   updateText(DOM.instructionText, step.instruction);
   updateText(DOM.questionText, step.confirm_question);
 
-  // Temporary speech trigger for active setup steps
-  if (AppState.appState === STATES.SETUP_STEP) {
-    const message = `${step.instruction} ${step.confirm_question}`;
-    if (message !== AppState.lastSpokenMessage) {
-      AppState.lastSpokenMessage = message;
-      speak(message);
-    }
+  if (
+    AppState.appState === STATES.SETUP_STEP &&
+    !AppState.currentStepAlreadySpoken
+  ) {
+    AppState.currentStepAlreadySpoken = true;
+    const message = `${step.instruction}. ${step.confirm_question}`;
+    speak(message);
   }
 }
 
@@ -320,17 +356,16 @@ let recognition = null;
 let speechSupported = false;
 
 function startListening() {
-  console.log(
-    "START LISTENING CALLED"
-  );
+  if (
+    AppState.isListening
+  ) {
+    return;
+  }
 
   if (
     !speechSupported ||
     !recognition
   ) {
-    console.log(
-      "Speech Not Supported"
-    );
     return;
   }
 
@@ -372,7 +407,6 @@ function speak(text) {
     AppState.isSpeaking = false;
     render();
 
-    // Auto listen after speaking
     if (
       AppState.appState === STATES.SETUP_STEP
     ) {
@@ -380,12 +414,9 @@ function speak(text) {
         try {
           startListening();
         } catch (error) {
-          console.error(
-            "Auto listening failed",
-            error
-          );
+          console.error(error);
         }
-      }, 500);
+      }, 700);
     }
   };
 
@@ -406,18 +437,16 @@ function initializeSpeech() {
 
   recognition.lang = "en-IN";
 
-  recognition.continuous = false;
+  recognition.continuous = true;
 
   recognition.interimResults = false;
 
   speechSupported = true;
 
   recognition.onstart = () => {
-    console.log(
-      "MIC ACTIVE"
-    );
     AppState.isListening = true;
     render();
+    console.log("LISTENING...");
   };
 
   recognition.onend = () => {
@@ -442,16 +471,18 @@ function initializeSpeech() {
   };
 
   recognition.onresult = (event) => {
-    console.log(
-      "VOICE DETECTED"
-    );
-
     const transcript =
-      event.results[0][0].transcript;
+      event.results[0][0]
+        .transcript
+        .trim()
+        .toLowerCase();
 
-    handleTranscript(
+    console.log(
+      "VOICE DETECTED:",
       transcript
     );
+
+    handleTranscript(transcript);
   };
 
   log("Speech initialized");
@@ -498,6 +529,19 @@ function classifyLocally(
       return {
         source: "local",
         action: "fallback"
+      };
+    }
+  }
+
+  for (const word of CONFIG
+    .INTENT_CONFIDENCE_WORDS
+    .NEGATIVE) {
+    if (
+      text.includes(word)
+    ) {
+      return {
+        source: "local",
+        action: "negative"
       };
     }
   }
@@ -682,36 +726,87 @@ function handleAction(
 
   switch (action) {
     case "advance":
+      AppState.clarifyAttempts = 0;
       dispatch(
         "STEP_ADVANCED"
       );
       break;
 
-    case "repeat":
-      speak(
-        `${step?.instruction || ""} ${step?.confirm_question || ""}`.trim()
-      );
+    case "repeat": {
+      stopListening();
+
+      const step =
+        getCurrentStep();
+
+      if (step) {
+        speak(
+          `${step.instruction}. ${step.confirm_question}`
+        );
+      }
+
       break;
+    }
+
+    case "negative": {
+      AppState.clarifyAttempts = 0;
+      stopListening();
+
+      const step =
+        getCurrentStep();
+
+      if (step) {
+        const tipPart = step.troubleshoot_tip
+          ? ` Tip: ${step.troubleshoot_tip}`
+          : " Please complete the current step and then say step completed.";
+        speak(
+          `Let's try again. ${step.instruction}.${tipPart}`
+        );
+      } else {
+        speak(
+          "No problem. Please complete the current step and then say step completed."
+        );
+      }
+
+      break;
+    }
 
     case "fallback":
+      AppState.clarifyAttempts = 0;
       transition(
-        "FALLBACK"
+        STATES.FALLBACK
       );
       break;
 
     case "clarify":
+      AppState.clarifyAttempts++;
+      if (
+        AppState.clarifyAttempts >= 2
+      ) {
+        transition(
+          STATES.FALLBACK
+        );
+        return;
+      }
       speak(
-        "Can you please confirm if the step is complete?"
+        "Please say step completed, repeat instruction, or help."
       );
       break;
   }
 }
 
-async function handleTranscript(
-  transcript
-) {
-  AppState.transcript =
-    transcript;
+async function handleTranscript(transcript) {
+  console.log(
+    "HANDLE TRANSCRIPT:",
+    transcript
+  );
+
+  if (AppState.processingVoice) {
+    return;
+  }
+
+  AppState.processingVoice = true;
+
+  AppState.transcript = transcript;
 
   render();
 
@@ -725,23 +820,61 @@ async function handleTranscript(
       transcript
     );
 
-  if (
-    localResult
-  ) {
+  if (localResult) {
     handleAction(
       localResult.action
     );
+
+    setTimeout(() => {
+      AppState.processingVoice = false;
+    }, 1200);
+
     return;
   }
 
-  const aiResult =
-    await callGemini(
-      transcript
-    );
-
   handleAction(
-    aiResult.action
+    "clarify"
   );
+
+  setTimeout(() => {
+    AppState.processingVoice = false;
+  }, 1200);
+}
+
+/* ==========================================
+   QR CAMERA MODULE
+========================================== */
+
+let qrStream = null;
+
+async function startQRScanner() {
+  try {
+    qrStream =
+      await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: "environment"
+        }
+      });
+
+    if (DOM.qrVideo) {
+      DOM.qrVideo.srcObject = qrStream;
+    }
+
+    show(DOM.qrOverlay);
+    AppState.qrScannerActive = true;
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+function stopQRScanner() {
+  if (qrStream) {
+    qrStream.getTracks().forEach((track) => track.stop());
+  }
+
+  qrStream = null;
+  AppState.qrScannerActive = false;
+  hide(DOM.qrOverlay);
 }
 
 /* ==========================================
@@ -775,13 +908,21 @@ function stateMachine(event, payload) {
       break;
 
     case "STEP_ADVANCED":
+      stopListening();
+
       if (
         !AppState.currentProduct ||
-        !Array.isArray(AppState.currentProduct.steps)
+        !Array.isArray(
+          AppState.currentProduct.steps
+        )
       ) {
         break;
       }
+
+      AppState.currentStepAlreadySpoken = false;
+
       AppState.stepIndex++;
+
       if (AppState.stepIndex >= AppState.currentProduct.steps.length) {
         renderCompletionTip();
         speak(
@@ -1025,6 +1166,28 @@ function bindEvents() {
     );
   }
 
+  if (DOM.repeatBtn) {
+    DOM.repeatBtn.addEventListener(
+      "click",
+      () => {
+        handleAction(
+          "repeat"
+        );
+      }
+    );
+  }
+
+  if (DOM.noBtn) {
+    DOM.noBtn.addEventListener(
+      "click",
+      () => {
+        handleAction(
+          "negative"
+        );
+      }
+    );
+  }
+
   if (restartBtn) {
     restartBtn.addEventListener(
       "click",
@@ -1076,12 +1239,79 @@ function bindEvents() {
     );
   }
 
+  if (DOM.scanQrBtn) {
+    DOM.scanQrBtn.addEventListener(
+      "click",
+      startQRScanner
+    );
+  }
+
+  if (DOM.closeQrBtn) {
+    DOM.closeQrBtn.addEventListener(
+      "click",
+      stopQRScanner
+    );
+  }
+
   DOM.micBtn?.addEventListener(
     "click",
     () => {
       startListening();
     }
   );
+
+  if (DOM.setupMicBtn) {
+    DOM.setupMicBtn.addEventListener(
+      "click",
+      () => {
+        console.log(
+          "SETUP MIC CLICKED"
+        );
+
+        startListening();
+      }
+    );
+  }
+
+  if (
+    DOM.sendCommandBtn &&
+    DOM.textCommandInput
+  ) {
+    DOM.sendCommandBtn.addEventListener(
+      "click",
+      () => {
+        const value =
+          DOM.textCommandInput
+            .value
+            .trim();
+
+        if (!value) {
+          return;
+        }
+
+        handleTranscript(
+          value
+        );
+
+        DOM.textCommandInput.value =
+          "";
+      }
+    );
+  }
+
+  if (DOM.textCommandInput) {
+    DOM.textCommandInput.addEventListener(
+      "keydown",
+      (event) => {
+        if (
+          event.key === "Enter"
+        ) {
+          DOM.sendCommandBtn
+            ?.click();
+        }
+      }
+    );
+  }
 }
 
 /* ==========================================
